@@ -1,0 +1,36 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mysql-backup
+spec:
+  schedule: "0 2 * * *" # Run at 2:00 AM daily
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: backup
+            image: mysql:8.0
+            command:
+            - /bin/sh
+            - -c
+            - |
+              echo "Starting backup..."
+              mysqldump -h mysql -u root -p"$MYSQL_ROOT_PASSWORD" --all-databases > /backup/db-dump-$(date +%F_%H-%M-%S).sql
+              echo "Backup completed."
+              # Optional: Delete backups older than 7 days
+              find /backup -name "db-dump-*.sql" -mtime +7 -delete
+            env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: mysql-root-password
+            volumeMounts:
+            - name: backup-storage
+              mountPath: /backup
+          restartPolicy: OnFailure
+          volumes:
+          - name: backup-storage
+            persistentVolumeClaim:
+              claimName: backup-pvc
