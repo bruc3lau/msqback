@@ -1,0 +1,38 @@
+apiVersion: pxc.percona.com/v1
+kind: PerconaXtraDBCluster
+metadata:
+  name: cluster1
+spec:
+  crVersion: 1.18.0
+  secretsName: my-cluster-secrets
+  unsafeFlags:
+    proxySize: true
+    pxcSize: true
+  pxc:
+    size: 1
+    image: percona/percona-xtradb-cluster:8.0.39-30.1
+    volumeSpec:
+      persistentVolumeClaim:
+        resources:
+          requests:
+            storage: 10Gi
+  haproxy:
+    enabled: true
+    size: 1
+    image: percona/haproxy:2.8.15
+  backup:
+    image: percona/percona-xtrabackup:8.0.35-34.1
+    storages:
+      pvc:
+        type: filesystem
+        volume:
+          persistentVolumeClaim:
+            accessModes: [ "ReadWriteOnce" ]
+            resources:
+              requests:
+                storage: 10Gi
+    schedule:
+      - name: "daily-backup"
+        schedule: "0 2 * * *"
+        keep: 7
+        storageName: pvc
